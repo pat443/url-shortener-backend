@@ -1,0 +1,24 @@
+name: Cleanup rate limits
+
+on:
+  schedule:
+    # Vsako uro ob :17 UTC — idempotentno čiščenje pretečenih zapisov v rate_limits (S-18, O2).
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pokliči POST /internal/jobs/cleanup
+        env:
+          API_URL: ${{ vars.API_URL }}
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$JOB_SECRET" ]; then
+            echo "Manjka spremenljivka repozitorija API_URL ali skrivnost JOB_SECRET." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --request POST "${API_URL%/}/internal/jobs/cleanup" \
+            --header "X-Job-Secret: ${JOB_SECRET}"

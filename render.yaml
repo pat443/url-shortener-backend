@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci && npm run build
-    startCommand: npm run migration:run && npm run start:prod
+    startCommand: npm run migration:run && npm run seed && npm run start:prod
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -17,9 +17,19 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: API_PUBLIC_URL
+        sync: false
       - key: JWT_SECRET
         sync: false
       - key: HMAC_SECRET
         sync: false
       - key: JOB_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TEST_USER_EMAIL
+        sync: false
+      - key: TEST_USER_PASSWORD
         sync: false

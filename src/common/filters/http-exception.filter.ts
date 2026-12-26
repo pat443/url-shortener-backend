@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { RateLimitException } from '../exceptions/rate-limit.exception';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -31,6 +32,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const { statusCode, error, message } = this.normalizeException(exception);
 
+    if (exception instanceof RateLimitException) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
+
     if (statusCode >= 500) {
       this.logger.error(
         `Unhandled error on ${request.method} ${request.url}`,
@@ -49,6 +54,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(statusCode).json(body);
   }
 
+  private getErrorLabel(statusCode: number): string {
+    const raw: unknown = HttpStatus[statusCode];
+    if (typeof raw !== 'string') {
+      return 'Error';
+    }
+    return raw
+      .toLowerCase()
+      .split('_')
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  }
+
   private normalizeException(exception: unknown): {
     statusCode: number;
     error: string;
@@ -61,7 +78,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof rawResponse === 'string') {
         return {
           statusCode,
-          error: HttpStatus[statusCode] ?? 'Error',
+          error: this.getErrorLabel(statusCode),
           message: [rawResponse],
         };
       }
@@ -78,7 +95,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         const errorLabel =
           typeof record['error'] === 'string'
             ? record['error']
-            : (HttpStatus[statusCode] ?? 'Error');
+            : this.getErrorLabel(statusCode);
 
         return {
           statusCode,
