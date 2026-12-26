@@ -27,7 +27,7 @@
 - **Odločitev:**
   - Pri `GET /r/:code` (ko povezava ni zaščitena z geslom) se naprava razvrsti v `BOT`, `MOBILE` ali `DESKTOP` na podlagi `User-Agent`.
   - Za bote in predoglede klepetov se zapis v `clicks` **shrani z `device = BOT`**, da lastnik vidi dejanski promet po napravah (T2, E4).
-  - Boti pri `GET /r/:code` z omejitvijo `maxClicks`: predogledi v klepetih (npr. znan seznam `Slackbot`, `Discordbot`, `WhatsApp`, `TelegramBot`, `facebookexternalhit`, `Twitterbot`, `LinkedInBot`) na `HEAD` ali kot boti ne smejo po nepotrebnem porabiti omejitve `maxClicks` človeških uporabnikov? Ne — specifikacija pravi, da je preusmeritev preusmeritev (`GET /r/:code` poveča `clickCount` po R4), za statistiko (O1) pa **v `GET /links/:id/stats` privzeto prikažemo človeške klike (`MOBILE + DESKTOP`) ter ločeno številko/stolpec za `BOT` in stikalo »Vključi bote«** na zaslonu U2 (ali query parameter `?includeBots=true|false`, privzeto `false` za povzetek in časovno vrsto ter vedno prikazano razčlenitev po napravah v `byDevice`).
+  - Boti in predogledi (`BOT`) se pri `GET /r/:code` glede pravil R4 obravnavajo enako kot drugi obiski: preusmeritev poveča `clickCount` in se zabeleži v `clicks` (tudi zato, da lastnik vidi dejanski promet). Za statistiko (O1) pa **`GET /links/:id/stats` privzeto prikaže človeške klike (`MOBILE + DESKTOP`)**, ločeno številko `botClicks` in stikalo »Vključi bote« na zaslonu U2 (query parameter `?includeBots=true|false`, privzeto `false` za povzetek, `byDay` in `byReferrer`); razčlenitev po napravah `byDevice` je vedno prikazana za vse tri naprave in vse klike.
 - **Posledice:** Lastnik dobi čisto statistiko resničnih obiskov brez popačenja zaradi predogledov v klepetih, hkrati pa ima poln vpogled v promet botov prek T2.
 
 ---
