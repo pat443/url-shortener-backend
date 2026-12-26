@@ -4,7 +4,7 @@ Ta mapa vsebuje celoten načrt sistema, pripravljen pred začetkom implementacij
 
 1. [Uporabniške zgodbe z MoSCoW (12 zgodb)](./stories.md)
 2. [Nefunkcionalne zahteve — NFR (8 zahtev)](./nfr.md)
-3. [Arhitekturne odločitve — ADR (ADR-001 do ADR-006)](./adr.md)
+3. [Arhitekturne odločitve — ADR (ADR-001 do ADR-008)](./adr.md)
 4. [Diagrami C4: Context in Container](./diagrams/c4.md)
 5. [ER diagram podatkovnega modela](./diagrams/er.md)
 6. [Sekvenčni diagrami ključnih tokov](./diagrams/sequence.md)

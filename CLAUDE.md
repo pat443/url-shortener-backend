@@ -5,10 +5,10 @@ Ta datoteka določa pravila, sklad, arhitekturo in omejitve za delo z AI v repoz
 ## 1. Tehnološki sklad (S-05)
 - **Ogrodje:** NestJS (TypeScript, `strict: true`)
 - **ORM in baza:** TypeORM (`synchronize: false`, samo migracije) + PostgreSQL (Neon v produkciji)
-- **Avtentikacija:** JWT (`@nestjs/jwt`, `passport-jwt`) + `bcrypt`
+- **Avtentikacija:** JWT (`@nestjs/jwt` + `bcryptjs`, 12 rund; brez passporta) + `bcrypt`
 - **Validacija:** `class-validator` + `class-transformer` (`ValidationPipe` z `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`)
 - **Dokumentacija API:** Swagger / OpenAPI na `/docs`
-- **Varnost:** `helmet`, strogi CORS (`FRONTEND_URL`, `exposedHeaders: ['X-Total-Count']`), `trust proxy` nastavljen natančno za gostitelja (P1)
+- **Varnost:** `helmet`, strogi CORS (`FRONTEND_URL`, `exposedHeaders: ['X-Total-Count', 'Retry-After']`), `trust proxy` nastavljen natančno za gostitelja (P1)
 
 ## 2. Arhitektura in plastenje (S-06)
 - **Controller:** Brez poslovne logike. Samo sprejem HTTP zahtev, DTO validacija, klic servisa, vračanje odgovora in ustreznih HTTP statusov.

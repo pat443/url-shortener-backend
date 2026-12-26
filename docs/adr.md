@@ -62,3 +62,27 @@
   - Render Free Web Service se po 15 minutah neaktivnosti uspava (prvi hladni zagon traja ~30–50 s); ob preseženih 750 urah/mesec se ustavi do novega meseca.
   - Neon Free ima omejeno shrambo (0,5 GB) in računske ure; ob presežku se poizvedbe začasno zavrnejo, dokler se kvota ne obnovi ali ne nadgradi paket, podatki pa ostanejo shranjeni.
   - Vercel Hobby ima omejitev pasovne širine/zgradb na mesec; ob presežku je možna začasna zaustavitev streženja ali nadgradnja na Pro.
+
+---
+
+## ADR-007: Skrbniška pogodba za prijave zlorab — odgovor onemogočitve in `POST /admin/reports/:id/resolve` (E6, V2, S-04)
+- **Status:** Sprejeto
+- **Kontekst:** E6 določa `GET /admin/reports` in `POST /admin/links/:id/disable`, ne določa pa natančne oblike odgovora onemogočitve niti kako skrbnik zaključi prijavo, ki se izkaže za neutemeljeno (brez onemogočitve povezave). Zaslon V2 (`/admin`) potrebuje oboje, S-04 pa dovoljuje spremembe pogodb le z zapisom ADR.
+- **Odločitev:**
+  - `POST /admin/links/:id/disable` (samo `ADMIN`) je **idempotenten**: prvi klic nastavi `disabledAt`, ponovni klici pa ohranijo prvotni `disabledAt`. Odgovor je `200` z `{ link: LinkResponseDto, resolvedReports: number }`; vse odprte prijave (`OPEN`) te povezave se ob onemogočitvi samodejno označijo kot `RESOLVED`, `resolvedReports` pa pove, koliko jih je bilo rešenih. Če povezava ne obstaja, vrne `404`.
+  - Dodan je `POST /admin/reports/:id/resolve` (samo `ADMIN`, `200` z `{ id, status: "RESOLVED", updatedAt }`), ki označi posamezno prijavo kot rešeno brez onemogočitve povezave. Klic je idempotenten, neobstoječa prijava pa vrne `404`.
+  - `GET /admin/reports` vrne stran seznama (`?page=&limit=&status=OPEN|RESOLVED`, glava `X-Total-Count`); vsak element poleg polj T3 (`id`, `linkId`, `reason`, `status`, `createdAt`, `updatedAt`) vsebuje še `linkCode`, `linkTargetUrl` in `linkDisabledAt` (join na `links`), da lahko skrbnik presodi brez dodatnega klica.
+  - `POST /r/:code/report` ostane nespremenjen: `201` z `{ id, status: "OPEN", createdAt }`; neobstoječa koda vrne `404`, prekratek/predolg razlog `400`.
+- **Posledice:** Skrbnik lahko reši tako neutemeljene kot utemeljene prijave; onemogočitev takoj povzroči `410` (K4), pogodba pa je v celoti dokumentirana v Swaggerju (`/docs`) in usklajena s čelnim delom.
+
+---
+
+## ADR-008: Prijazen zaslon U3 ob `404`/`410` za brskalniško navigacijo (`Accept: text/html`) (E1, U3, S-04)
+- **Status:** Sprejeto
+- **Kontekst:** E1 zahteva `404` za neobstoječo in `410` za neaktivno povezavo, U3 pa za javne obiskovalce zahteva prijazno stran z napako. Čelni del (React SPA) teče na ločeni domeni (`FRONTEND_URL`) in zaledje ne streže React strani. Če bi zaledje ob brskalniškem obisku `GET /r/:code` vrnilo golo JSON napako, obiskovalec prijazne strani U3 ne bi videl.
+- **Odločitev:**
+  - Ob `GET /r/:code`, kjer glava `Accept` vsebuje `text/html` (brskalniška navigacija), zaledje ob neobstoječi kodi odgovori `302` na `${FRONTEND_URL}/error?status=404&code=...`, ob neaktivni povezavi (potekla, izčrpana, onemogočena) pa `302` na `${FRONTEND_URL}/error?status=410&code=...`. Oba odgovora imata `Cache-Control: no-store` in se nikoli ne predpomnita.
+  - API odjemalci (skripte, `fetch`/`curl` z `Accept: */*`) prejmejo nespremenjeni `404`/`410` v enotni JSON obliki napake (S-10), zato pogodba E1 ter kriteriji K1–K5 ostanejo nespremenjeni.
+  - Čelna stran `/error` glede na `status` prikaže naslov in opis (404: povezava ne obstaja; 410: povezava je potekla, izčrpana ali onemogočena), kodo povezave ter povezavi na začetno stran in na prijavo zlorabe.
+  - Povezave z geslom se ob `GET /r/:code` vedno (ne glede na `Accept`) preusmerijo na `${FRONTEND_URL}/unlock/:code` po ADR-002; šele uspešen `POST /r/:code/unlock` šteje klik.
+- **Posledice:** Brskalniški obiskovalci vedno vidijo stran U3, avtomatizirani odjemalci in dokazne skripte pa dobijo statusni kodi `404`/`410` in JSON telo. Preusmeritev na U3 je vedno `302` (nikoli `301`), da se sprememba stanja povezave odraža takoj.
