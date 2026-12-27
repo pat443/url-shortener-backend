@@ -3,7 +3,7 @@
 Dnevnik primerov, ko je AI predlagal napačno, nevarno ali nepopolno rešitev - kako je bila napaka odkrita, kako je bila popravljena in povezava na commit.
 
 > [!NOTE]
-> Pravilo S-29 zahteva **vsaj 5 dokumentiranih primerov** tekom razvoja aplikacije. Spodaj je dokumentiranih 8 primerov iz implementacije zaledja in čelnega dela. Vsi popravki so vključeni v navedene commite.
+> Pravilo S-29 zahteva **vsaj 5 dokumentiranih primerov** tekom razvoja aplikacije. Spodaj je dokumentiranih 9 primerov iz implementacije zaledja in čelnega dela. Vsi popravki so vključeni v navedene commite.
 
 ## Predloga vnosa
 ### Primer N: `<kratek naslov>`
@@ -72,3 +72,10 @@ Dnevnik primerov, ko je AI predlagal napačno, nevarno ali nepopolno rešitev - 
 - **Kako sem napako odkril:** Neuspešen zagon `run-all.mjs` ob sočasnem izvajanju (in ponovitev ob dveh hkratnih primerkih); posamezni zagoni in zaporedni zagon z ustreznim premorom so bili uspešni.
 - **Kako sem popravil:** `scripts/run-all.mjs` skripte zdaj izvaja strogo zaporedno (K3 → K2 → K5 → K4), nato počaka 61 s (da poteče okno 60 s) in zažene še K1. K1 tako preveri natanko 60 × `302` + 140 × `429`, 20 × `201` + 21. `429` in 5 × `401` + 6. `429`. V README je opozorilo, da se med izvajanjem ne zaganja drugih preizkusov proti istemu strežniku.
 - **Commit:** [e55cc4e](https://github.com/pat443/url-shortener-backend/commit/e55cc4ef2efe78b51fe135aecab10b57fd1eec6e) (`scripts/run-all.mjs`, `README.md`)
+
+### Primer 9: Preusmeritve na `/unlock/:code` in `/error` so pri več izvorih v `FRONTEND_URL` kazale na napačen (blokiran) tunel
+- **Kontekst:** ADR-002/ADR-008, R7, E1, S-04 — v spletni izvedbi je `FRONTEND_URL` seznam več izvorov (GitHub Pages, prosta domena in trije brezplačni tuneli), zaledje pa je pri preusmeritvah uporabljalo prvi izvor s seznama (`getFrontendUrl()`).
+- **Kaj je AI predlagal napačno:** Pomožni `start-online.mjs` je v `FRONTEND_URL` zapisal najprej glavni tunel (`[tunel1, tunel2, tunel3, https://pat443.github.io, ...]`), zato so preusmeritve `GET /r/:code` na `/unlock/:code` in `/error` vedno kazale na glavni tunel. Ko je bil ta v brskalniku blokiran, sta stran za geslo in stran U3 ostali nedosegljivi, čeprav je bil statični čelni del na GitHub Pages dosegljiv; preizkus v Firefoxu je to razkril pri odprtju povezave prek rezervnega tunela. Prvi poskus popravka (izbira izvora po glavi `Host`/`X-Forwarded-Host`) je preusmeril na rezervni tunel, a je ta na brezplačnem nivoju pasovno omejen in nalaganje velikega JS svežnja prek njega ni bilo zanesljivo.
+- **Kako sem napako odkril:** Preizkus `verify-firefox.mjs` v Firefoxu 162 (Playwright Gecko): odprtje zaščitene povezave in neobstoječe kode prek rezervnega tunela ob blokiranem glavnem tunelu je obstalo na »Nalaganje aplikacije ...« na naslovu rezervnega tunela.
+- **Kako sem popravil:** Sprejet je **ADR-009**: prvi vnos v `FRONTEND_URL` je kanonični izvor čelnega dela za preusmeritve `/unlock/:code` in `/error`; `start-online.mjs` zato zapiše `FRONTEND_URL` v vrstnem redu `[https://pat443.github.io, https://krajsalnik.is-a.dev, ...tuneli]`, vsi izvori pa ostanejo dovoljeni za CORS in preverjanje lastnih domen (R2). Backend koda in pogodba E1 ostaneta nespremenjeni. Po ponovnem zagonu je `verify-firefox.mjs` potrdil 9/9 preizkusov (tudi odklep z geslom in stran 404 prek rezervnega tunela ob blokiranem glavnem), Chrome in Edge pa prav tako.
+- **Commit:** [32512c6](https://github.com/pat443/url-shortener-backend/commit/32512c69aafae5dbe9440882b19b425840766e1b) (`docs/adr.md`, `README.md`, `docs/README.md`); nastavitve zagona so v pomožni mapi izven repozitorija (`start-online.mjs`)
