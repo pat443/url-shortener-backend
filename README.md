@@ -72,7 +72,7 @@ REST API omogoča registracijo in prijavo uporabnikov, krajšanje povezav z izbi
 | `NODE_ENV` | ne | `development` / `production`. |
 | `DATABASE_URL` | **da** | `postgresql://uporabnik:geslo@gost:5432/baza` (lokalno ali Neon). |
 | `DATABASE_SSL` | ne | `true` za gostovano bazo (Neon), sicer `false`. |
-| `FRONTEND_URL` | priporočeno | `http://localhost:5173`; dovoljene domene za CORS in osnova za preusmeritve na `/unlock/:code` in `/error`. Več domen lahko ločiš z vejico. Privzeto `http://localhost:5173`. |
+| `FRONTEND_URL` | priporočeno | `http://localhost:5173`; dovoljene domene za CORS in osnova za preusmeritve na `/unlock/:code` in `/error`. Več domen lahko ločiš z vejico; **prva domena** je kanonični izvor za preusmeritve (ADR-009), zato naj bo prva statični čelni del, tuneli pa za njo. Privzeto `http://localhost:5173`. |
 | `API_PUBLIC_URL` | priporočeno | Javni naslov API-ja (npr. `http://localhost:3000`); uporablja se za prepoznavo lastne domene pri preverjanju ciljnega URL-ja (R2). |
 | `APP_PUBLIC_URL` | ne | Dodatna lastna domenska osnova (npr. produkcijska domena čelnega dela), če se razlikuje od `FRONTEND_URL`. |
 | `TRUST_PROXY` | ne | Število posrednikov za Express `trust proxy` (privzeto `1`; na Renderju `1`). |
@@ -162,7 +162,7 @@ Interaktivna dokumentacija z vsemi shemami, primeri in statusi je na `/docs` (Sw
 | `PATCH /links/:id` | JWT (lastnik) | Uredi `targetUrl`, `password`, `expiresAt`, `maxClicks`; izpuščeno ostane nespremenjeno, `null` počisti omejitev; `code` ni spremenljiv. |
 | `DELETE /links/:id` | JWT (lastnik) | Izbriše povezavo (`204`). |
 | `GET /links/:id/stats?from=&to=&includeBots=` | JWT (lastnik) | Statistika: `totalClicks`, `uniqueVisitors`, `botClicks`, `byDay` (Europe/Ljubljana), `byDevice` (vedno `MOBILE`, `DESKTOP`, `BOT`), `byReferrer`; boti so privzeto izključeni iz povzetka (ADR-003). |
-| `GET /r/:code` | javno | `302` na cilj z `Cache-Control: no-store` (nikoli `301`); povezava z geslom → `302` na `${FRONTEND_URL}/unlock/:code` brez štetja klika; neaktivna → `410`; neobstoječa → `404`; za brskalniški `Accept: text/html` se `404`/`410` preusmerita na `${FRONTEND_URL}/error` (ADR-008); omejitev 60/min/IP. |
+| `GET /r/:code` | javno | `302` na cilj z `Cache-Control: no-store` (nikoli `301`); povezava z geslom → `302` na `${FRONTEND_URL}/unlock/:code` brez štetja klika; neaktivna → `410`; neobstoječa → `404`; za brskalniški `Accept: text/html` se `404`/`410` preusmerita na `${FRONTEND_URL}/error` (ADR-008) — uporabi se prvi izvor iz `FRONTEND_URL` kot kanonični čelni del (ADR-009); omejitev 60/min/IP. |
 | `POST /r/:code/unlock` | javno | `{ password }` → `200 { targetUrl }` in šele takrat klik; napačno geslo `403`, 6. poskus v 15 min `429` + `Retry-After`; povezava brez gesla `400`. |
 | `POST /r/:code/report` | javno | Prijava zlorabe `{ reason }` (5–1000 znakov) → `201 { id, status: "OPEN", createdAt }`. |
 | `GET /admin/reports?page=&limit=&status=` | JWT (`ADMIN`) | Seznam prijav zlorab z `linkCode`, `linkTargetUrl`, `linkDisabledAt`; glava `X-Total-Count`. |
@@ -187,6 +187,6 @@ Skupna oblika napak (S-10): `{ "statusCode": 400, "error": "Bad Request", "messa
 
 ## Dokumentacija
 
-- [`docs/README.md`](./docs/README.md) — kazalo načrta (zgodbe, NFR, ADR-001…ADR-008, C4, ER, sekvenčni diagrami, wireframi)
-- [`docs/adr.md`](./docs/adr.md) — arhitekturne odločitve (vključno z ADR-003 boti, ADR-004 omejitve v PostgreSQL, ADR-007 skrbniška pogodba, ADR-008 U3 za brskalnike)
+- [`docs/README.md`](./docs/README.md) — kazalo načrta (zgodbe, NFR, ADR-001…ADR-009, C4, ER, sekvenčni diagrami, wireframi)
+- [`docs/adr.md`](./docs/adr.md) — arhitekturne odločitve (vključno z ADR-003 boti, ADR-004 omejitve v PostgreSQL, ADR-007 skrbniška pogodba, ADR-008 U3 za brskalnike, ADR-009 kanonični izvor čelnega dela pri preusmeritvah)
 - [`AI-DNEVNIK.md`](./AI-DNEVNIK.md) — primeri, ko je AI predlagal napačno rešitev, in kako je bila popravljena

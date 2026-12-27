@@ -86,3 +86,14 @@
   - Čelna stran `/error` glede na `status` prikaže naslov in opis (404: povezava ne obstaja; 410: povezava je potekla, izčrpana ali onemogočena), kodo povezave ter povezavi na začetno stran in na prijavo zlorabe.
   - Povezave z geslom se ob `GET /r/:code` vedno (ne glede na `Accept`) preusmerijo na `${FRONTEND_URL}/unlock/:code` po ADR-002; šele uspešen `POST /r/:code/unlock` šteje klik.
 - **Posledice:** Brskalniški obiskovalci vedno vidijo stran U3, avtomatizirani odjemalci in dokazne skripte pa dobijo statusni kodi `404`/`410` in JSON telo. Preusmeritev na U3 je vedno `302` (nikoli `301`), da se sprememba stanja povezave odraža takoj.
+
+---
+
+## ADR-009: Kanonični izvor čelnega dela pri preusmeritvah, ko je v `FRONTEND_URL` več izvorov (ADR-002, ADR-008, E1, R7)
+- **Status:** Sprejeto
+- **Kontekst:** `FRONTEND_URL` je seznam dovoljenih izvorov čelnega dela (statični čelni del na GitHub Pages oziroma prosti domeni in javni tuneli do istega čelnega dela). ADR-002 in ADR-008 določata preusmeritev `GET /r/:code` na `${FRONTEND_URL}/unlock/:code` oziroma `${FRONTEND_URL}/error?...`, pri čemer zaledje uporabi prvi izvor s seznama (`getFrontendUrl()`). Če je prvi izvor tunel, ki je v brskalniku blokiran ali počasen (brezplačni tuneli znajo omejevati pasovno širino), uporabnik ne vidi ne strani za geslo ne strani U3, čeprav je statični čelni del dosegljiv.
+- **Odločitev:**
+  - Kanonični izvor čelnega dela je **prvi vnos v `FRONTEND_URL`**; zaledje zanj uporablja obstoječo `getFrontendUrl()` (brez spremembe pogodbe). V produkcijski sestavi je to statični gostitelj čelnega dela (`https://pat443.github.io`, po aktivaciji proste domene morebiti `https://krajsalnik.is-a.dev`), tuneli pa so navedeni za njim.
+  - Vsi preostali izvori v `FRONTEND_URL` ostanejo dovoljeni za CORS in so še vedno preverjeni kot lastne domene (R2). Preusmeritve `/unlock/:code` in `/error` tako vedno peljejo na statični čelni del (hiter CDN, neodvisen od tunelov), čelni del pa si nato sam izbere delujoč API prek `api-config.json` in preizkusa `/health`.
+  - Preusmeritve ostanejo `302` s `Cache-Control: no-store`; API odjemalci še vedno dobijo `404`/`410` JSON (E1).
+- **Posledice:** Odklepanje povezave z geslom in stran U3 delujeta, tudi če je glavni tunel blokiran ali počasen, v Chrome, Edge in Firefox; statični čelni del se naloži s strani GitHub Pages, API klici (npr. `POST /r/:code/unlock`) pa gredo na tisti tunel, ki ga čelni del izbere kot zdravega.
